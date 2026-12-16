@@ -8,7 +8,7 @@ This repo goes with the webinar **"You've decided to move off Docker. What are y
 
 It's written for teams running Docker Standalone, Docker Swarm or Podman who are weighing a move to Kubernetes. Everything shown live is here, so you can run each path yourself and see the same results.
 
-- Recording: Link coming soon
+- Recording: https://portainer.link/migration-webinar-recording
 - Migration decision guide: https://portainer.link/migration-decision-guide
 
 ## Repo structure
