@@ -1,0 +1,19 @@
+# 02 - PersistentVolumeClaim for PostgreSQL
+# Replaces: the named volume postgres_data.
+# Compose created the volume on the host for you. In Kubernetes someone has to
+# pick a StorageClass: local-path, which KubeSolo ships. local-path supports
+# ReadWriteOnce only, which is also what a single database needs.
+# local-path binds on first use (WaitForFirstConsumer), so the claim shows
+# Pending until the db pod is scheduled. That is expected.
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: postgres-data
+  namespace: gitea-p1
+spec:
+  storageClassName: local-path
+  accessModes:
+    - ReadWriteOnce
+  resources:
+    requests:
+      storage: 5Gi

@@ -1,0 +1,18 @@
+# 03 - PersistentVolumeClaim for Gitea
+# Replaces: the named volume gitea_data (repositories, config, SSH host keys).
+# Same choices as the database claim: local-path, ReadWriteOnce.
+# No claim exists for /etc/timezone or /etc/localtime. Kompose made a
+# ReadOnlyMany claim for /etc/timezone that local-path can never bind; writing
+# by hand, we simply leave it out (see 06-server-deployment.yaml).
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: gitea-data
+  namespace: gitea-p1
+spec:
+  storageClassName: local-path
+  accessModes:
+    - ReadWriteOnce
+  resources:
+    requests:
+      storage: 10Gi

@@ -1,0 +1,14 @@
+# 00 - Namespace
+# Replaces: the compose project boundary (and the implicit "gitea" network).
+# Every object below lives in gitea-p1, and Service names (db, server) resolve
+# by DNS only inside this namespace - the same scoping compose gave us.
+# The Pod Security label is set here so enforcement is part of the manifest,
+# not a manual step. Running `kubectl label namespace gitea-p1
+# pod-security.kubernetes.io/enforce=baseline --overwrite` on stage gives the same result.
+# Baseline refuses privileged pods, hostPath volumes and host namespaces.
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: gitea-p1
+  labels:
+    pod-security.kubernetes.io/enforce: baseline

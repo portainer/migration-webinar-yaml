@@ -1,0 +1,65 @@
+# 04 - PostgreSQL Deployment
+# Replaces: the compose service "db".
+# - The password comes from the gitea-db Secret, not a literal env value.
+# - The readiness probe is the first half of replacing depends_on: the db pod
+#   counts as Ready only once PostgreSQL accepts connections, and the db
+#   Service sends traffic only to Ready pods.
+#   The probe uses -h 127.0.0.1 (TCP) on purpose. During first start the
+#   postgres image runs a temporary server on the Unix socket only, then
+#   restarts it. A socket-only check would report Ready during that window.
+# - strategy: Recreate, so an update stops the old pod before the new one
+#   mounts the same ReadWriteOnce volume. Two postgres processes on one data
+#   directory corrupt it.
+# - enableServiceLinks: false stops Kubernetes injecting DB_*/SERVER_* variables
+#   for every Service in the namespace. Compose had no such behaviour.
+# - restart: always needs no translation: Deployments always restart pods.
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: db
+  namespace: gitea-p1
+  labels:
+    app: db
+spec:
+  replicas: 1
+  strategy:
+    type: Recreate
+  selector:
+    matchLabels:
+      app: db
+  template:
+    metadata:
+      labels:
+        app: db
+    spec:
+      enableServiceLinks: false
+      containers:
+        - name: postgres
+          image: postgres:16
+          ports:
+            - name: postgres
+              containerPort: 5432
+          env:
+            - name: POSTGRES_USER
+              value: gitea
+            - name: POSTGRES_DB
+              value: gitea
+            - name: POSTGRES_PASSWORD
+              valueFrom:
+                secretKeyRef:
+                  name: gitea-db
+                  key: password
+          readinessProbe:
+            exec:
+              command: ["pg_isready", "-h", "127.0.0.1", "-U", "gitea", "-d", "gitea"]
+            initialDelaySeconds: 5
+            periodSeconds: 5
+            timeoutSeconds: 3
+            failureThreshold: 6
+          volumeMounts:
+            - name: postgres-data
+              mountPath: /var/lib/postgresql/data
+      volumes:
+        - name: postgres-data
+          persistentVolumeClaim:
+            claimName: postgres-data

@@ -1,0 +1,84 @@
+# 06 - Gitea Deployment
+# Replaces: the compose service "server".
+# - Database settings are the same GITEA__database__* variables as in compose,
+#   except PASSWD, which now comes from the gitea-db Secret.
+# - depends_on, second half: an init container waits until "db" answers
+#   pg_isready through the Service. The Service only routes to a Ready db pod,
+#   so this waits on the db readiness probe. Gitea also retries its own database
+#   connection, so this makes the wait visible rather than being the only guard.
+#   It reuses postgres:16, which is already on the node for the db pod.
+# - /etc/timezone and /etc/localtime are dropped on purpose. They were host-path
+#   binds: a hostPath volume is refused by the namespace's Baseline Pod Security
+#   level, and Kompose's ReadOnlyMany claim can't bind on local-path. Gitea runs
+#   in UTC without them. If you need a timezone, set TZ or Gitea's own setting.
+# - The readiness probe makes the pod Ready only when the web UI answers, so
+#   `kubectl wait` / rollout status show when Gitea is actually up.
+# - strategy: Recreate, because /data is a ReadWriteOnce volume.
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: server
+  namespace: gitea-p1
+  labels:
+    app: server
+spec:
+  replicas: 1
+  strategy:
+    type: Recreate
+  selector:
+    matchLabels:
+      app: server
+  template:
+    metadata:
+      labels:
+        app: server
+    spec:
+      enableServiceLinks: false
+      initContainers:
+        - name: wait-for-db
+          image: postgres:16
+          command:
+            - sh
+            - -c
+            - until pg_isready -h db -p 5432 -U gitea; do echo "waiting for db"; sleep 2; done
+      containers:
+        - name: gitea
+          image: gitea/gitea:latest
+          ports:
+            - name: http
+              containerPort: 3000
+            - name: ssh
+              containerPort: 22
+          env:
+            - name: USER_UID
+              value: "1000"
+            - name: USER_GID
+              value: "1000"
+            - name: GITEA__database__DB_TYPE
+              value: postgres
+            - name: GITEA__database__HOST
+              value: db:5432
+            - name: GITEA__database__NAME
+              value: gitea
+            - name: GITEA__database__USER
+              value: gitea
+            - name: GITEA__database__PASSWD
+              valueFrom:
+                secretKeyRef:
+                  name: gitea-db
+                  key: password
+          readinessProbe:
+            httpGet:
+              path: /
+              port: http
+            initialDelaySeconds: 10
+            periodSeconds: 5
+            timeoutSeconds: 3
+            failureThreshold: 12
+          volumeMounts:
+            - name: gitea-data
+              mountPath: /data
+      volumes:
+        - name: gitea-data
+          persistentVolumeClaim:
+            claimName: gitea-data

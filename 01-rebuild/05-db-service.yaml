@@ -1,0 +1,24 @@
+# 05 - ClusterIP Service for PostgreSQL
+# Replaces: the compose network's built-in DNS, where "db" resolved because a
+# service was named db.
+# Kubernetes has no such thing: a pod name never resolves. This Service is what
+# makes GITEA__database__HOST=db:5432 work, unchanged from the compose file.
+# Kompose skipped this Service because "db" had no ports: entry, and Gitea could
+# not find its database. That is the gap Path 2 shows.
+# ClusterIP means the database is reachable inside the cluster only, as it was
+# in compose (db never published a port).
+apiVersion: v1
+kind: Service
+metadata:
+  name: db
+  namespace: gitea-p1
+  labels:
+    app: db
+spec:
+  type: ClusterIP
+  selector:
+    app: db
+  ports:
+    - name: postgres
+      port: 5432
+      targetPort: postgres

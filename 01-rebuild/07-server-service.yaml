@@ -1,0 +1,27 @@
+# 07 - LoadBalancer Service for Gitea
+# Replaces: ports: "3000:3000" and "222:22".
+# Compose published those ports on the Docker host. Here a LoadBalancer
+# Service gets an external IP from the cluster's load balancer and forwards
+#   3000 -> container 3000 (web UI)
+#   222  -> container 22   (Git over SSH)
+# The 222 -> 22 remap is the same as in compose, written as port/targetPort.
+# Kubernetes also gives a LoadBalancer Service node ports, so Gitea can be
+# reached at <node-ip>:<nodePort> if the external IP is slow to appear.
+apiVersion: v1
+kind: Service
+metadata:
+  name: server
+  namespace: gitea-p1
+  labels:
+    app: server
+spec:
+  type: LoadBalancer
+  selector:
+    app: server
+  ports:
+    - name: http
+      port: 3000
+      targetPort: http
+    - name: ssh
+      port: 222
+      targetPort: ssh
